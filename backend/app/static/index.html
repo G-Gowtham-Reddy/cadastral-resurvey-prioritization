@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Agricultural Parcel Grouping & Cadastral Resurvey Web GIS | Ministry of Rural Development</title>
+  
+  <!-- Leaflet CSS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
+  
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <!-- Leaflet JS -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+
+  <!-- Top Executive Header -->
+  <header class="app-header">
+    <div class="header-left">
+      <div class="gov-emblem">
+        <svg viewBox="0 0 24 24" class="svg-icon emblem-svg" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+      <div class="title-block">
+        <div class="title-row">
+          <h1>Agricultural Parcel Grouping & Cadastral Resurvey</h1>
+          <span class="badge-ps">SIH26010</span>
+          <span class="badge-gov">Ministry of Rural Development</span>
+        </div>
+        <p class="subtitle" id="portal-subtitle">Digital India Land Records Modernization • Kurmatarai Village (Dhamtari, Chhattisgarh — 1,001 Real Cadastral Parcels)</p>
+      </div>
+    </div>
+
+    <div class="header-right">
+      <div class="kpi-group">
+        <div class="kpi-item">
+          <span class="kpi-label">Revenue Parcels</span>
+          <span class="kpi-value" id="header-parcel-count">--</span>
+        </div>
+        <div class="kpi-item highlight">
+          <span class="kpi-label">Survey Efficiency</span>
+          <span class="kpi-value" id="header-efficiency-mult">--</span>
+        </div>
+        <div class="kpi-item">
+          <span class="kpi-label">External APIs</span>
+          <span class="kpi-value text-emerald" id="header-api-count">8/8 Active</span>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <button class="btn-action btn-secondary" onclick="downloadGeoJsonPlan()" title="Export Cadastral GeoJSON">
+          <svg viewBox="0 0 24 24" class="svg-icon" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          GeoJSON Plan
+        </button>
+        <button class="btn-action btn-primary" onclick="downloadCsvRoster()" title="Export Field Survey Priority Roster">
+          <svg viewBox="0 0 24 24" class="svg-icon" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" stroke-linecap="round" stroke-linejoin="round"/>
+            <polyline points="14 2 14 8 20 8" stroke-linecap="round" stroke-linejoin="round"/>
+            <line x1="16" y1="13" x2="8" y2="13" stroke-linecap="round" stroke-linejoin="round"/>
+            <line x1="16" y1="17" x2="8" y2="17" stroke-linecap="round" stroke-linejoin="round"/>
+            <polyline points="10 9 9 9 8 9" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          Field Roster CSV
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Sub-Header: Docked Map Controls & Operational Bar -->
+  <div class="command-bar">
+    <div class="command-left">
+      <span class="control-label">Visualisation Mode:</span>
+      <div class="mode-switcher" role="radiogroup" aria-label="Map Display Mode">
+        <button class="mode-btn active" id="btn-mode-cluster" onclick="switchColorMode('cluster')">
+          <svg viewBox="0 0 24 24" class="svg-icon-sm" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M8 12h8"/></svg>
+          Priority Clusters
+        </button>
+        <button class="mode-btn" id="btn-mode-cdi" onclick="switchColorMode('cdi')">
+          <svg viewBox="0 0 24 24" class="svg-icon-sm" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/></svg>
+          Discrepancy Index (CDI)
+        </button>
+        <button class="mode-btn" id="btn-mode-ndvi" onclick="switchColorMode('ndvi')">
+          <svg viewBox="0 0 24 24" class="svg-icon-sm" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>
+          Satellite NDVI (Vegetation)
+        </button>
+      </div>
+
+      <div class="route-toggle-wrap">
+        <label class="toggle-switch">
+          <input type="checkbox" id="toggle-route" checked onchange="toggleSurveyRoute()">
+          <span class="toggle-slider"></span>
+        </label>
+        <span class="toggle-label">Surveyor TSP Path (Tier 1)</span>
+      </div>
+    </div>
+
+    <div class="command-right">
+      <div class="search-box">
+        <svg viewBox="0 0 24 24" class="svg-icon-sm search-icon" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+        </svg>
+        <input type="text" id="khasra-search" placeholder="Search Khasra (e.g. 287)..." onkeyup="handleKhasraSearch(event)">
+        <button class="btn-search" onclick="searchKhasra()">Find</button>
+      </div>
+
+      <div class="dataset-switcher">
+        <select id="dataset-select" onchange="handleDatasetSwitch(this.value)">
+          <option value="kurmatarai" selected>CG: Kurmatarai Village (1,001 Real Parcels • NCOG)</option>
+          <option value="biretara">CG: Biretara Village (1,162 Real Parcels • NCOG)</option>
+          <option value="rawanguda">CG: Rawanguda Village (898 Real Parcels • NCOG)</option>
+          <option value="telangana">TS: Golconda Sector (350 Real Parcels • TRACGIS)</option>
+        </select>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main Split-Screen Workspace -->
+  <main class="main-workspace">
+    
+    <!-- Left: Dedicated Full Map Viewport -->
+    <div class="map-viewport">
+      <div id="map"></div>
+
+      <!-- Docked Bottom-Left Legend -->
+      <div class="docked-legend" id="map-legend">
+        <div class="legend-header" onclick="toggleLegendCollapse()">
+          <div class="legend-title-row">
+            <svg viewBox="0 0 24 24" class="svg-icon-sm" fill="none" stroke="currentColor" stroke-width="2">
+              <polygon points="12 2 2 7 12 12 22 7 12 2"/>
+              <polyline points="2 17 12 22 22 17"/>
+              <polyline points="2 12 12 17 22 12"/>
+            </svg>
+            <span id="legend-heading">Group Classification</span>
+          </div>
+          <button class="legend-collapse-btn" id="legend-toggle-btn" title="Toggle Legend">&minus;</button>
+        </div>
+        <div class="legend-body" id="legend-items">
+          <!-- Dynamically populated -->
+        </div>
+      </div>
+
+      <!-- Map Status Badge (Bottom Right) -->
+      <div class="map-status-overlay">
+        <span>CRS: <strong>EPSG:4326 (WGS84)</strong></span>
+        <span>Tile Source: <strong id="active-tile-source">Satellite Orthophoto</strong></span>
+      </div>
+    </div>
+
+    <!-- Right: Integrated Analytics & Inspection Panel -->
+    <aside class="sidebar-panel">
+      
+      <!-- Fixed Sidebar Tab Navigation -->
+      <div class="sidebar-tabs">
+        <button class="tab-btn active" id="tab-btn-benchmark" onclick="switchTab('tab-benchmark')">
+          <svg viewBox="0 0 24 24" class="svg-icon-sm" fill="none" stroke="currentColor" stroke-width="2">
+            <line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/>
+          </svg>
+          Benchmark
+        </button>
+        <button class="tab-btn" id="tab-btn-profiles" onclick="switchTab('tab-profiles')">
+          <svg viewBox="0 0 24 24" class="svg-icon-sm" fill="none" stroke="currentColor" stroke-width="2">
+            <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
+          </svg>
+          Profiles
+        </button>
+        <button class="tab-btn" id="tab-btn-logistics" onclick="switchTab('tab-logistics')">
+          <svg viewBox="0 0 24 24" class="svg-icon-sm" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>
+          </svg>
+          Logistics
+        </button>
+        <button class="tab-btn" id="tab-btn-apis" onclick="switchTab('tab-apis')">
+          <svg viewBox="0 0 24 24" class="svg-icon-sm" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="2" y="2" width="20" height="8" rx="2" ry="2"/><rect x="2" y="14" width="20" height="8" rx="2" ry="2"/><line x1="6" y1="6" x2="6.01" y2="6"/><line x1="6" y1="18" x2="6.01" y2="18"/>
+          </svg>
+          APIs (8)
+        </button>
+      </div>
+
+      <!-- Sidebar Content Container -->
+      <div class="sidebar-content">
+        
+        <!-- Docked Parcel Detail Inspector (Shows when parcel is selected) -->
+        <div class="docked-inspector" id="parcel-inspector" style="display: none;">
+          <div class="inspector-header">
+            <div class="inspector-title-wrap">
+              <span class="tier-badge" id="insp-priority-badge">Tier 1</span>
+              <h3 id="insp-khasra-title">Survey #14/1</h3>
+            </div>
+            <button class="btn-icon" onclick="closeInspector()" title="Close Inspector">
+              <svg viewBox="0 0 24 24" class="svg-icon-sm" fill="none" stroke="currentColor" stroke-width="2">
+                <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+              </svg>
+            </button>
+          </div>
+
+          <div class="inspector-body">
+            <div class="cluster-assignment-banner" id="insp-cluster-name">
+              Dormant Title & Succession Disputes
+            </div>
+
+            <div class="data-grid-two">
+              <div class="data-cell">
+                <span class="cell-label">Recorded Extent (RoR)</span>
+                <span class="cell-val" id="insp-rec-area">1.25 ha</span>
+              </div>
+              <div class="data-cell">
+                <span class="cell-label">Digitized Area (GIS)</span>
+                <span class="cell-val" id="insp-gis-area">1.05 ha</span>
+              </div>
+              <div class="data-cell">
+                <span class="cell-label">Area Discrepancy</span>
+                <span class="cell-val text-amber" id="insp-area-delta">+0.20 ha (19%)</span>
+              </div>
+              <div class="data-cell">
+                <span class="cell-label">Land Use Category</span>
+                <span class="cell-val" id="insp-landuse">Wet Agricultural (Tari)</span>
+              </div>
+            </div>
+
+            <div class="signature-section">
+              <span class="section-title">Discrepancy Signature Metrics</span>
+              
+              <div class="score-row">
+                <div class="score-meta">
+                  <span>Area Delta Ratio</span>
+                  <span id="val-area">0.45</span>
+                </div>
+                <div class="score-track"><div class="score-fill" id="bar-area" style="width: 45%;"></div></div>
+              </div>
+
+              <div class="score-row">
+                <div class="score-meta">
+                  <span>Land-Use Mismatch</span>
+                  <span id="val-lu">0.60</span>
+                </div>
+                <div class="score-track"><div class="score-fill bg-amber" id="bar-lu" style="width: 60%;"></div></div>
+              </div>
+
+              <div class="score-row">
+                <div class="score-meta">
+                  <span>Boundary Irregularity</span>
+                  <span id="val-bound">0.35</span>
+                </div>
+                <div class="score-track"><div class="score-fill bg-indigo" id="bar-bound" style="width: 35%;"></div></div>
+              </div>
+
+              <div class="score-row">
+                <div class="score-meta">
+                  <span>Tenure Dormancy</span>
+                  <span id="val-tenure">0.72</span>
+                </div>
+                <div class="score-track"><div class="score-fill bg-rose" id="bar-tenure" style="width: 72%;"></div></div>
+              </div>
+            </div>
+
+            <div class="action-directive-box">
+              <span class="directive-title">Surveyor Operational Directive</span>
+              <p id="insp-action-text">Conduct joint total station field traverse; verify parent passbook succession with Tahsildar.</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 1: Quantitative Benchmark -->
+        <div class="tab-pane active" id="tab-benchmark">
+          <div class="pane-header">
+            <h4>Validation Against Village-Order Baseline</h4>
+            <p>Quantitative audit against mandatory sequential Khasra administrative traversal (1, 2, 3... N).</p>
+          </div>
+
+          <!-- Core Metric Cards -->
+          <div class="metric-cards-grid">
+            <div class="metric-card">
+              <div class="metric-top">
+                <svg viewBox="0 0 24 24" class="svg-icon metric-svg text-blue" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M21.21 15.89A10 10 0 1 1 8 2.83M22 12A10 10 0 0 0 12 2v10z"/>
+                </svg>
+                <span class="metric-num" id="metric-silhouette">--</span>
+              </div>
+              <span class="metric-title">Silhouette Coefficient</span>
+              <span class="metric-sub">Feature space cohesion & separation</span>
+            </div>
+
+            <div class="metric-card">
+              <div class="metric-top">
+                <svg viewBox="0 0 24 24" class="svg-icon metric-svg text-indigo" fill="none" stroke="currentColor" stroke-width="2">
+                  <line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/>
+                </svg>
+                <span class="metric-num" id="metric-anova-f">--</span>
+              </div>
+              <span class="metric-title">Discrepancy Separation</span>
+              <span class="metric-sub">ANOVA F-test (p &lt; 10⁻¹⁵)</span>
+            </div>
+
+            <div class="metric-card">
+              <div class="metric-top">
+                <svg viewBox="0 0 24 24" class="svg-icon metric-svg text-emerald" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+                </svg>
+                <span class="metric-num" id="metric-stability">--</span>
+              </div>
+              <span class="metric-title">Cluster Stability</span>
+              <span class="metric-sub">100-run Bootstrap Resampling</span>
+            </div>
+
+            <div class="metric-card">
+              <div class="metric-top">
+                <svg viewBox="0 0 24 24" class="svg-icon metric-svg text-amber" fill="none" stroke="currentColor" stroke-width="2">
+                  <polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/>
+                </svg>
+                <span class="metric-num" id="metric-aupc-gain">--</span>
+              </div>
+              <span class="metric-title">AUPC Efficiency Gain</span>
+              <span class="metric-sub">Accelerated discrepancy discovery</span>
+            </div>
+          </div>
+
+          <!-- Gain Chart -->
+          <div class="chart-container-box">
+            <div class="chart-header">
+              <h5>Cumulative Discrepancy Gain vs. Survey Effort</h5>
+              <span class="chart-sub">Prioritised Groups vs. Administrative Sequence</span>
+            </div>
+            <div class="canvas-wrap">
+              <canvas id="gainChart"></canvas>
+            </div>
+          </div>
+
+          <!-- Key Operational Milestones -->
+          <div class="milestone-box">
+            <div class="milestone-row">
+              <div class="milestone-dot bg-blue"></div>
+              <div class="milestone-text">
+                <strong id="insight-at-20">At 20% Survey Effort: Resolved 41.2% anomalies (vs 20.0% baseline).</strong>
+              </div>
+            </div>
+            <div class="milestone-row">
+              <div class="milestone-dot bg-emerald"></div>
+              <div class="milestone-text">
+                <strong id="insight-at-80">80% Discrepancies Resolved: Requires only 68% effort (saving surveyor field days).</strong>
+              </div>
+            </div>
+          </div>
+
+          <!-- Variance Ratio Progress -->
+          <div class="variance-box">
+            <span class="variance-label">Between vs. Within-Cluster Variance Structure</span>
+            <div class="variance-bar-track">
+              <div class="var-fill-between" id="var-bar-between" style="width: 71%;">71% Between</div>
+              <div class="var-fill-within" id="var-bar-within" style="width: 29%;">29%</div>
+            </div>
+          </div>
+
+          <!-- Dimension F stats -->
+          <div class="f-chips-wrap" id="dim-f-chips">
+            <!-- Dynamically populated -->
+          </div>
+        </div>
+
+        <!-- TAB 2: Discrepancy Profiles -->
+        <div class="tab-pane" id="tab-profiles">
+          <div class="pane-header">
+            <h4>Record-Discrepancy Group Profiles</h4>
+            <p>Multi-dimensional signature radar coordinates and operational field directives.</p>
+          </div>
+
+          <!-- Radar Chart -->
+          <div class="chart-container-box">
+            <div class="chart-header">
+              <h5>Multi-Axis Discrepancy Signatures</h5>
+              <span class="chart-sub">Normalized feature vector per risk cluster</span>
+            </div>
+            <div class="canvas-wrap-radar">
+              <canvas id="radarChart"></canvas>
+            </div>
+          </div>
+
+          <!-- Cluster Cards List -->
+          <div class="cluster-cards-stack" id="cluster-cards-list">
+            <!-- Dynamically populated -->
+          </div>
+        </div>
+
+        <!-- TAB 3: Survey Logistics -->
+        <div class="tab-pane" id="tab-logistics">
+          <div class="pane-header">
+            <h4>Field Survey Route & Operational Roster</h4>
+            <p>Travelling Salesperson (TSP) heuristic tour for highest-priority resurvey parcels.</p>
+          </div>
+
+          <div class="logistics-stats-grid">
+            <div class="l-stat-card">
+              <span class="l-stat-label">Itinerary Parcels</span>
+              <span class="l-stat-val" id="route-parcels-count">--</span>
+            </div>
+            <div class="l-stat-card">
+              <span class="l-stat-label">Optimized Path Length</span>
+              <span class="l-stat-val" id="route-distance-km">--</span>
+            </div>
+          </div>
+
+          <div class="stops-box">
+            <h5>Recommended Survey Waypoint Sequence</h5>
+            <ol class="route-stops-list" id="route-stops-list">
+              <!-- Dynamically populated -->
+            </ol>
+          </div>
+        </div>
+
+        <!-- TAB 4: External APIs Status -->
+        <div class="tab-pane" id="tab-apis">
+          <div class="pane-header">
+            <h4>External Remote Sensing & Geospatial APIs</h4>
+            <p>Status of the 8 live external services configured for this project.</p>
+          </div>
+
+          <div class="apis-status-list" id="apis-status-list">
+            <!-- Dynamically populated -->
+          </div>
+        </div>
+
+      </div>
+    </aside>
+
+  </main>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

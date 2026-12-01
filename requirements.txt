@@ -1,0 +1,11 @@
+fastapi
+uvicorn
+httpx
+geopandas
+shapely
+pandas
+numpy
+scipy
+scikit-learn
+rich
+python-dotenv
